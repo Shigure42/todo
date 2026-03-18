@@ -1,3 +1,4 @@
+use chrono::Utc;
 use crate::entity::todo_item::Model as TodoModel;
 use crate::error::AppError;
 use crate::repository::TodoRepository;
@@ -12,11 +13,13 @@ impl TodoService {
     }
 
     pub async fn list_active(&self) -> Result<Vec<TodoModel>, AppError> {
-        self.repo.find_active().await
-    }
-
-    pub async fn list_all(&self) -> Result<Vec<TodoModel>, AppError> {
-        self.repo.find_all().await
+        let todos = self.repo.find_active().await?;
+        let thirty_days_ago = Utc::now() - chrono::Duration::days(30);
+        
+        Ok(todos.into_iter().filter(|t| {
+            t.status == "pending" || 
+            t.completed_at.is_some_and(|c| c >= thirty_days_ago)
+        }).collect())
     }
 
     pub async fn get_todo(&self, id: &str) -> Result<TodoModel, AppError> {
@@ -40,6 +43,10 @@ impl TodoService {
 
     pub async fn update_note(&self, id: &str, note: &str) -> Result<TodoModel, AppError> {
         self.repo.update_note(id, note).await
+    }
+
+    pub async fn set_priority(&self, id: &str, priority: &str) -> Result<TodoModel, AppError> {
+        self.repo.set_priority(id, priority).await
     }
 
     pub async fn delete_todo(&self, id: &str) -> Result<(), AppError> {

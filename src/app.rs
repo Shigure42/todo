@@ -1,9 +1,6 @@
 use ratatui::widgets::ListState;
-use tokio::sync::mpsc;
 
-use crate::action::Action;
 use crate::entity::todo_item::Model as TodoModel;
-use crate::error::AppError;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Screen {
@@ -11,14 +8,7 @@ pub enum Screen {
     Detail,
     NoteEditor,
     CreateTodo,
-    HelpOverlay,
     DeleteConfirm,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum FilterMode {
-    Active,
-    All,
 }
 
 pub struct App {
@@ -27,32 +17,27 @@ pub struct App {
     pub todos: Vec<TodoModel>,
     pub list_state: ListState,
     pub selected_id: Option<String>,
-    pub filter_mode: FilterMode,
     pub error_message: Option<String>,
     pub should_quit: bool,
-    pub action_tx: mpsc::Sender<Action>,
+}
+
+impl Default for App {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl App {
-    pub fn new(action_tx: mpsc::Sender<Action>) -> Self {
+    pub fn new() -> Self {
         Self {
             screen: Screen::List,
             previous_screen: None,
             todos: Vec::new(),
             list_state: ListState::default(),
             selected_id: None,
-            filter_mode: FilterMode::Active,
             error_message: None,
             should_quit: false,
-            action_tx,
         }
-    }
-
-    pub async fn send_action(&self, action: Action) -> Result<(), AppError> {
-        self.action_tx
-            .send(action)
-            .await
-            .map_err(|_| AppError::ChannelClosed)
     }
 
     pub fn select_previous(&mut self) {

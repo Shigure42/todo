@@ -1,23 +1,19 @@
 use ratatui::{
-    layout::{Constraint, Direction, Layout, Rect},
+    layout::Rect,
+    style::{Color, Style},
     widgets::{List, ListItem},
 };
 
 use crate::app::App;
+use crate::entity::todo_item::priority_char;
+use crate::screens::layout::vstack;
 
 pub fn render_list(app: &mut App, frame: &mut ratatui::Frame) {
-    let chunks = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(1),
-            Constraint::Fill(1),
-            Constraint::Length(1),
-        ])
-        .split(frame.area());
+    let [header, body, footer] = vstack(frame.area());
 
-    render_header(app, frame, chunks[0]);
-    render_todo_list(app, frame, chunks[1]);
-    render_footer(app, frame, chunks[2]);
+    render_header(app, frame, header);
+    render_todo_list(app, frame, body);
+    render_footer(app, frame, footer);
 }
 
 fn render_header(app: &App, frame: &mut ratatui::Frame, area: Rect) {
@@ -32,7 +28,7 @@ fn render_header(app: &App, frame: &mut ratatui::Frame, area: Rect) {
     frame.render_widget(ratatui::widgets::Paragraph::new(header_text), area);
 }
 
-fn render_todo_list(app: &App, frame: &mut ratatui::Frame, area: Rect) {
+fn render_todo_list(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
     if app.todos.is_empty() {
         frame.render_widget(ratatui::widgets::Paragraph::new("No todos"), area);
         return;
@@ -42,8 +38,23 @@ fn render_todo_list(app: &App, frame: &mut ratatui::Frame, area: Rect) {
         .todos
         .iter()
         .map(|todo| {
-            let mark = if todo.status == "completed" { "x" } else { " " };
-            ListItem::new(format!("[{}] {}", mark, todo.title))
+            let status = if todo.status == "completed" {
+                "✓"
+            } else {
+                "○"
+            };
+            let style = if todo.status == "completed" {
+                Style::new().fg(Color::DarkGray)
+            } else {
+                Style::new()
+            };
+            ListItem::new(format!(
+                "{} {}  {}",
+                status,
+                priority_char(todo.priority),
+                todo.title
+            ))
+            .style(style)
         })
         .collect();
 
@@ -51,13 +62,14 @@ fn render_todo_list(app: &App, frame: &mut ratatui::Frame, area: Rect) {
         .highlight_style(ratatui::style::Style::new().reversed())
         .highlight_symbol("> ");
 
-    let mut state = app.list_state;
-    frame.render_stateful_widget(list, area, &mut state);
+    frame.render_stateful_widget(list, area, &mut app.list_state);
 }
 
 fn render_footer(_app: &App, frame: &mut ratatui::Frame, area: Rect) {
     frame.render_widget(
-        ratatui::widgets::Paragraph::new("j/k↑↓ select | space✓ | n new | d del | ? help"),
+        ratatui::widgets::Paragraph::new(
+            "j/k↑↓ select | space✓ | e: edit | p priority | n new | d: del",
+        ),
         area,
     );
 }

@@ -10,6 +10,7 @@ pub struct Model {
     #[sea_orm(column_name = "note")]
     pub note: String,
     pub status: String,
+    pub priority: i32,
     pub created_at: DateTime<FixedOffset>,
     pub updated_at: DateTime<FixedOffset>,
     pub completed_at: Option<DateTime<FixedOffset>>,
@@ -17,6 +18,15 @@ pub struct Model {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+pub fn priority_char(priority: i32) -> &'static str {
+    match priority {
+        1 => "S",
+        2 => "A",
+        3 => "B",
+        _ => "C",
+    }
+}
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {}

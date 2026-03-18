@@ -20,6 +20,7 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(TodoItems::Title).string().not_null())
                     .col(ColumnDef::new(TodoItems::Note).text().not_null().default(""))
                     .col(ColumnDef::new(TodoItems::Status).string().not_null().default("pending"))
+                    .col(ColumnDef::new(TodoItems::Priority).integer().not_null().default(4))
                     .col(ColumnDef::new(TodoItems::CreatedAt).timestamp_with_time_zone().not_null())
                     .col(ColumnDef::new(TodoItems::UpdatedAt).timestamp_with_time_zone().not_null())
                     .col(ColumnDef::new(TodoItems::CompletedAt).timestamp_with_time_zone().null())
@@ -33,6 +34,15 @@ impl MigrationTrait for Migration {
                 .name("idx_todo_items_status")
                 .table(TodoItems::Table)
                 .col(TodoItems::Status)
+                .to_owned(),
+        )
+        .await?;
+
+        manager.create_index(
+            Index::create()
+                .name("idx_todo_items_priority")
+                .table(TodoItems::Table)
+                .col(TodoItems::Priority)
                 .to_owned(),
         )
         .await?;
@@ -81,6 +91,7 @@ pub enum TodoItems {
     Title,
     Note,
     Status,
+    Priority,
     CreatedAt,
     UpdatedAt,
     CompletedAt,

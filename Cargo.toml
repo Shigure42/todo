@@ -9,11 +9,9 @@ crossterm = "0.28"
 sea-orm = { version = "1.1", features = ["sqlx-sqlite", "runtime-tokio-native-tls"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 ratatui-textarea = "0.8"
-chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1", features = ["v4", "serde"] }
-async-trait = "0.1"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4"] }
 thiserror = "2"
-anyhow = "1"
 sea-orm-migration = "1.1"
 todo-migration = { path = "migration" }
 
