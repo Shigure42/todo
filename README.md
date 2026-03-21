@@ -4,7 +4,7 @@ A minimalist terminal todo manager built with Rust.
 
 ## Features
 
-- **Create** todos with `n`, enter to save
+- **Create** todos with `a`
 - **Toggle** completion with `space`
 - **Edit** notes with `e`, save with `Ctrl+s`
 - **Priority** cycling with `p` (S → A → B → C)
@@ -22,14 +22,15 @@ cargo build --release
 
 | Key | Action |
 |-----|--------|
-| `j` / `k` | Navigate list |
-| `Enter` | Open detail |
+| `j` / `k` or `↑` / `↓` | Navigate list |
+| `Enter` | Open detail / go back from detail |
 | `space` | Toggle complete |
 | `e` | Edit note |
 | `p` | Cycle priority |
-| `n` | New todo |
+| `a` | New todo |
 | `d` | Delete todo |
 | `y` | Confirm delete |
+| `n` | Cancel delete |
 | `Ctrl+s` | Save note |
 | `Esc` | Back / Cancel |
 | `q` | Quit |
@@ -39,21 +40,35 @@ cargo build --release
 
 Todos are stored in `.todo/todo.db` (SQLite). Completed todos older than 30 days are hidden.
 
+## CLI Usage
+
+```bash
+todo -l                    # List all todos
+todo add "title"           # Add a todo
+todo add "title" -c note   # Add with comment
+todo add "title" -p S      # Add with priority (S/A/B/C)
+todo done 1                # Mark todo #1 as done
+todo delete 1              # Delete todo #1
+todo comment 1 "note"      # Add comment to todo #1
+todo json                  # Export as JSON
+cat file.json | todo -i    # Import from JSON
+```
+
 ## Project Structure
 
 ```
 src/
-├── main.rs          # Entry point, event loop, key handling
-├── commands.rs      # Repository wrappers
+├── main.rs          # Entry point, TUI/CLI mode dispatch
+├── cli.rs           # CLI command implementations
 ├── actions.rs       # AppAction enum
 ├── app.rs           # App state, Screen enum
-├── input.rs         # Key translation
 ├── error.rs         # Error types
 ├── db/              # Database connection & migrations
+├── domain/          # Domain models
 ├── entity/          # SeaORM entity (todo_item)
 ├── repository/      # Database queries
 ├── screens/         # UI rendering (list, detail, editor, etc.)
-└── service/         # Business logic
+└── tui/             # TUI initialization and event handling
 ```
 
 ## Tech Stack

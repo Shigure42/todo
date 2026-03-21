@@ -31,45 +31,20 @@ impl MigrationTrait for Migration {
 
         manager.create_index(
             Index::create()
-                .name("idx_todo_items_status")
-                .table(TodoItems::Table)
-                .col(TodoItems::Status)
-                .to_owned(),
-        )
-        .await?;
-
-        manager.create_index(
-            Index::create()
-                .name("idx_todo_items_priority")
-                .table(TodoItems::Table)
-                .col(TodoItems::Priority)
-                .to_owned(),
-        )
-        .await?;
-
-        manager.create_index(
-            Index::create()
-                .name("idx_todo_items_created_at")
-                .table(TodoItems::Table)
-                .col(TodoItems::CreatedAt)
-                .to_owned(),
-        )
-        .await?;
-
-        manager.create_index(
-            Index::create()
-                .name("idx_todo_items_completed_at")
-                .table(TodoItems::Table)
-                .col(TodoItems::CompletedAt)
-                .to_owned(),
-        )
-        .await?;
-
-        manager.create_index(
-            Index::create()
                 .name("idx_todo_items_deleted_at")
                 .table(TodoItems::Table)
                 .col(TodoItems::DeletedAt)
+                .to_owned(),
+        )
+        .await?;
+
+        manager.create_index(
+            Index::create()
+                .name("idx_todo_items_priority_created")
+                .table(TodoItems::Table)
+                .col(TodoItems::DeletedAt)
+                .col(TodoItems::Priority)
+                .col(TodoItems::CreatedAt)
                 .to_owned(),
         )
         .await?;

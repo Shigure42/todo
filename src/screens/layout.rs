@@ -1,4 +1,9 @@
+use chrono::{DateTime, FixedOffset};
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
+
+pub fn format_time(dt: &DateTime<FixedOffset>) -> String {
+    dt.format("%Y-%m-%d %H:%M:%S").to_string()
+}
 
 pub fn vstack(area: Rect) -> [Rect; 3] {
     let chunks = Layout::default()

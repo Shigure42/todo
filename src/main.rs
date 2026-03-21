@@ -1,272 +1,178 @@
-use std::path::Path;
-use std::time::Duration;
-use ratatui_textarea::TextArea;
-use ratatui::crossterm::event::Event;
-
 mod actions;
 mod app;
-mod commands;
+mod cli;
 mod db;
+mod domain;
 mod entity;
 mod error;
-mod input;
 mod repository;
 mod screens;
-mod service;
+mod tui;
 
-use app::{App, Screen};
-use commands::{create_todo, delete_todo, get_todo, list_todos, save_note, set_priority, toggle_todo};
+use std::path::PathBuf;
+use clap::Parser;
 use db::{connect, run_migrations};
-use error::AppError;
+use domain::TodoService;
+use tui::handler;
 use repository::TodoRepository;
-use screens::{
-    create_todo::render_create_todo,
-    delete_confirm::render_delete_confirm,
-    detail::render_detail,
-    list::render_list,
-    note_editor::render_note_editor,
-};
-use service::TodoService;
+use error::AppError;
+
+#[derive(serde::Deserialize)]
+struct AppConfig {
+    sort_mode: Option<ConfigSortMode>,
+}
+
+#[derive(serde::Deserialize)]
+enum ConfigSortMode {
+    #[serde(rename = "priority")]
+    Priority,
+    #[serde(rename = "created")]
+    Created,
+}
+
+impl From<ConfigSortMode> for domain::SortMode {
+    fn from(value: ConfigSortMode) -> Self {
+        match value {
+            ConfigSortMode::Priority => domain::SortMode::Priority,
+            ConfigSortMode::Created => domain::SortMode::CreatedAt,
+        }
+    }
+}
+
+fn get_db_path() -> PathBuf {
+    let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("todo"));
+    let exe_dir = exe_path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    exe_dir.join(".todo").join("todo.db")
+}
+
+fn ensure_db_dir() -> Result<PathBuf, std::io::Error> {
+    let db_path = get_db_path();
+    if let Some(parent) = db_path.parent() {
+        if !parent.exists() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    Ok(db_path)
+}
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let db_dir = Path::new(".todo");
-    if !db_dir.exists() {
-        std::fs::create_dir_all(db_dir)?;
+async fn main() -> Result<(), AppError> {
+    let cli = cli::Cli::parse();
+
+    if cli.list || cli.json || cli.import {
+        if let Err(e) = run_cli_mode(cli).await {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
+        }
+        return Ok(());
     }
 
-    let db_url = "sqlite://.todo/todo.db?mode=rwc";
-    let db = connect(db_url).await.map_err(|e| {
-        eprintln!("Failed to connect to database: {}", e);
-        e
-    })?;
-
-    run_migrations(&db).await.map_err(|e| {
-        eprintln!("Failed to run migrations: {}", e);
-        e
-    })?;
-
-    let repo = TodoRepository::new(db);
-    let service = TodoService::new(repo);
-
-    let mut terminal = ratatui::init();
-    let mut app = App::new();
-
-    load_todos(&service, &mut app).await;
-
-    let mut note_editor_textarea: Option<TextArea<'static>> = None;
-    let mut create_todo_textarea: Option<TextArea<'static>> = None;
-
-    loop {
-        terminal.draw(|f| match app.screen {
-            Screen::List => {
-                render_list(&mut app, f);
-            }
-            Screen::Detail => {
-                render_detail(&app, f);
-            }
-            Screen::NoteEditor => {
-                if let Some(ref ta) = note_editor_textarea {
-                    render_note_editor(&app, f, ta);
-                }
-            }
-            Screen::CreateTodo => {
-                if let Some(ref ta) = create_todo_textarea {
-                    render_create_todo(&app, f, ta);
-                }
-            }
-            Screen::DeleteConfirm => {
-                render_delete_confirm(f);
-            }
-        })?;
-
-        if app.should_quit {
-            break;
+    if let Some(cmd) = cli.command {
+        if let Err(e) = run_cli_command(cmd).await {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
         }
-
-        match ratatui::crossterm::event::poll(Duration::from_millis(50)) {
-            Ok(true) => {
-                if let Event::Key(key) = ratatui::crossterm::event::read()? {
-                    if key.code == ratatui::crossterm::event::KeyCode::Char('c')
-                        && key.modifiers.contains(ratatui::crossterm::event::KeyModifiers::CONTROL)
-                    {
-                        app.should_quit = true;
-                    } else {
-                        handle_key(
-                            &mut app,
-                            &key,
-                            &mut note_editor_textarea,
-                            &mut create_todo_textarea,
-                            &service,
-                        )
-                        .await?;
-                    }
-                }
-            }
-            Ok(false) => {}
-            Err(_) => {}
-        }
+        return Ok(());
     }
 
-    ratatui::restore();
-    Ok(())
+    run_tui_mode().await
 }
 
-async fn handle_key(
-    app: &mut App,
-    key: &ratatui::crossterm::event::KeyEvent,
-    note_editor_textarea: &mut Option<TextArea<'static>>,
-    create_todo_textarea: &mut Option<TextArea<'static>>,
-    service: &TodoService,
-) -> Result<(), AppError> {
-    if let Some(action) =
-        input::handle_screen_key(app, key, note_editor_textarea, create_todo_textarea)
-    {
-        execute_action(
-            app,
-            action,
-            service,
-            note_editor_textarea,
-            create_todo_textarea,
-        )
-        .await?;
-    } else if let Some(action) =
-        input::translate_key(app, key, note_editor_textarea, create_todo_textarea)
-    {
-        execute_action(
-            app,
-            action,
-            service,
-            note_editor_textarea,
-            create_todo_textarea,
-        )
-        .await?;
+async fn run_cli_mode(cli: cli::Cli) -> Result<(), AppError> {
+    let db_path = ensure_db_dir().map_err(|e| AppError::Init(e.to_string()))?;
+    let db_url = format!("sqlite://{}/?mode=rwc", db_path.display());
+    let db = connect(&db_url).await?;
+    run_migrations(&db).await?;
+    let service = TodoService::new(TodoRepository::new(db));
+
+    if cli.list {
+        cli::run_list(&service).await?;
+    } else if cli.json {
+        cli::run_json_export(&service).await?;
+    } else if cli.import {
+        cli::run_json_import(&service).await?;
     }
     Ok(())
 }
 
-async fn load_todos(service: &TodoService, app: &mut App) {
-    let prev_id = app.selected_id.clone();
-    match list_todos(service).await {
-        Ok(todos) => {
-            app.todos = todos;
-            if !app.todos.is_empty() {
-                if let Some(ref id) = prev_id {
-                    if let Some(idx) = app.todos.iter().position(|t| t.id == *id) {
-                        app.list_state.select(Some(idx));
-                        app.selected_id = prev_id;
-                    } else {
-                        app.list_state.select(Some(0));
-                        app.selected_id = app.todos.first().map(|t| t.id.clone());
-                    }
-                } else {
-                    app.list_state.select(Some(0));
-                    app.selected_id = app.todos.first().map(|t| t.id.clone());
-                }
-            }
-            app.error_message = None;
-        }
-        Err(e) => {
-            app.error_message = Some(e.to_string());
-        }
-    }
-}
+async fn run_cli_command(cmd: cli::Commands) -> Result<(), AppError> {
+    let db_path = ensure_db_dir().map_err(|e| AppError::Init(e.to_string()))?;
+    let db_url = format!("sqlite://{}/?mode=rwc", db_path.display());
+    let db = connect(&db_url).await?;
+    run_migrations(&db).await?;
+    let service = TodoService::new(TodoRepository::new(db));
 
-async fn execute_action(
-    app: &mut App,
-    action: crate::actions::AppAction,
-    service: &TodoService,
-    note_editor_textarea: &mut Option<TextArea<'static>>,
-    create_todo_textarea: &mut Option<TextArea<'static>>,
-) -> Result<(), AppError> {
-    match action {
-        crate::actions::AppAction::Quit => {
-            app.should_quit = true;
+    match cmd {
+        cli::Commands::List => cli::run_list(&service).await?,
+        cli::Commands::Add { title, comment, priority } => {
+            cli::run_add(&service, &title, comment.as_deref(), priority.as_deref()).await?
         }
-        crate::actions::AppAction::GetTodo(id) => {
-            match get_todo(service, &id).await {
-                Ok(todo) => {
-                    if let Some(idx) = app.todos.iter().position(|t| t.id == todo.id) {
-                        app.todos[idx] = todo.clone();
-                    }
-                    app.selected_id = Some(todo.id.clone());
-                }
-                Err(e) => {
-                    app.error_message = Some(e.to_string());
-                }
-            }
-        }
-        crate::actions::AppAction::CreateTodo(title) => {
-            match create_todo(service, &title).await {
-                Ok(()) => {
-                    load_todos(service, app).await;
-                    app.screen = Screen::List;
-                    app.previous_screen = None;
-                }
-                Err(e) => {
-                    app.error_message = Some(e.to_string());
-                }
-            }
-        }
-        crate::actions::AppAction::ToggleTodo(id) => {
-            match toggle_todo(service, &id).await {
-                Ok(()) => {
-                    load_todos(service, app).await;
-                }
-                Err(e) => {
-                    app.error_message = Some(e.to_string());
-                }
-            }
-        }
-        crate::actions::AppAction::DeleteTodo(id) => {
-            match delete_todo(service, &id).await {
-                Ok(()) => {
-                    load_todos(service, app).await;
-                    app.screen = Screen::List;
-                    app.previous_screen = None;
-                }
-                Err(e) => {
-                    app.error_message = Some(e.to_string());
-                }
-            }
-        }
-        crate::actions::AppAction::SaveNote(id, note) => {
-            match save_note(service, &id, &note).await {
-                Ok(()) => {
-                    load_todos(service, app).await;
-                    app.screen = Screen::Detail;
-                    *note_editor_textarea = None;
-                }
-                Err(e) => {
-                    app.error_message = Some(e.to_string());
-                }
-            }
-        }
-        crate::actions::AppAction::SetPriority(id, priority) => {
-            match set_priority(service, &id, &priority).await {
-                Ok(()) => {
-                    let prev_id = app.selected_id.clone();
-                    load_todos(service, app).await;
-                    if let Some(ref prev) = prev_id {
-                        if let Some(idx) = app.todos.iter().position(|t| t.id == *prev) {
-                            app.list_state.select(Some(idx));
-                        }
-                    }
-                }
-                Err(e) => {
-                    app.error_message = Some(e.to_string());
-                }
-            }
-        }
-        crate::actions::AppAction::CloseNoteEditor => {
-            app.screen = Screen::Detail;
-            *note_editor_textarea = None;
-        }
-        crate::actions::AppAction::CloseCreateTodo => {
-            app.screen = Screen::List;
-            app.previous_screen = None;
-            *create_todo_textarea = None;
-        }
+        cli::Commands::Done { index } => cli::run_done(&service, index).await?,
+        cli::Commands::Json => cli::run_json_export(&service).await?,
+        cli::Commands::Delete { index } => cli::run_delete(&service, index).await?,
+        cli::Commands::Import => cli::run_json_import(&service).await?,
+        cli::Commands::Comment { index, text } => cli::run_comment(&service, index, &text).await?,
     }
     Ok(())
+}
+
+async fn run_tui_mode() -> Result<(), AppError> {
+    let db_path = ensure_db_dir().map_err(|e| AppError::Init(e.to_string()))?;
+
+    let exe_path = std::env::current_exe().map_err(|e| AppError::Init(e.to_string()))?;
+    let exe_dir = exe_path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .to_path_buf();
+
+    let db_url = format!("sqlite://{}?mode=rwc", db_path.display());
+
+    let db = connect(&db_url)
+        .await
+        .map_err(|e| AppError::Init(format!("failed to connect to db: {}", e)))?;
+    run_migrations(&db)
+        .await
+        .map_err(|e| AppError::Init(format!("failed to run migrations: {}", e)))?;
+    let service = TodoService::new(TodoRepository::new(db));
+    let mut app = app::App::new();
+    app.sort_mode = load_config(&exe_dir);
+    handler::reload_todos(&mut app, &service).await;
+
+    tui::event::run(&mut app, &service, exe_dir.as_path())
+        .await
+        .map_err(|e| AppError::Init(format!("TUI error: {}", e)))?;
+
+    Ok(())
+}
+
+fn load_config(exe_dir: &std::path::Path) -> domain::SortMode {
+    let config_path = exe_dir.join(".todo").join("config.json");
+    if !config_path.exists() {
+        return domain::SortMode::Priority;
+    }
+
+    let content = match std::fs::read_to_string(&config_path) {
+        Ok(content) => content,
+        Err(err) => {
+            eprintln!("Warning: failed to read config {}: {}", config_path.display(), err);
+            return domain::SortMode::Priority;
+        }
+    };
+
+    let config = match serde_json::from_str::<AppConfig>(&content) {
+        Ok(config) => config,
+        Err(err) => {
+            eprintln!(
+                "Warning: failed to parse config {}: {}",
+                config_path.display(),
+                err
+            );
+            return domain::SortMode::Priority;
+        }
+    };
+
+    config
+        .sort_mode
+        .map(domain::SortMode::from)
+        .unwrap_or(domain::SortMode::Priority)
 }

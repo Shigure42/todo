@@ -1,7 +1,8 @@
 use chrono::{DateTime, FixedOffset};
 use sea_orm::entity::prelude::*;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
+#[derive(Clone, Debug, PartialEq, DeriveEntityModel, Serialize, Deserialize)]
 #[sea_orm(table_name = "todo_items")]
 pub struct Model {
     #[sea_orm(primary_key)]
@@ -18,15 +19,6 @@ pub struct Model {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
-
-pub fn priority_char(priority: i32) -> &'static str {
-    match priority {
-        1 => "S",
-        2 => "A",
-        3 => "B",
-        _ => "C",
-    }
-}
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {}
