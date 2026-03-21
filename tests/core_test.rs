@@ -1,18 +1,7 @@
-use todo::domain::priority::Priority;
-use todo::domain::validation::validate_title;
-use todo::domain::SortMode;
-use todo::domain::TodoStatus;
-
-#[test]
-fn test_priority_to_char() {
-    assert_eq!(Priority::new(1).to_char(), "S");
-    assert_eq!(Priority::new(2).to_char(), "A");
-    assert_eq!(Priority::new(3).to_char(), "B");
-    assert_eq!(Priority::new(4).to_char(), "C");
-    assert_eq!(Priority::new(5).to_char(), "");
-    assert_eq!(Priority::new(6).to_char(), "");
-    assert_eq!(Priority::new(0).to_char(), "");
-}
+use tododo::domain::priority::Priority;
+use tododo::domain::validation::validate_title;
+use tododo::domain::SortMode;
+use tododo::domain::TodoStatus;
 
 #[test]
 fn test_sort_mode_label() {
@@ -54,7 +43,7 @@ fn test_priority_order_high_to_low() {
 #[test]
 fn test_priority_cycling_order() {
     let priorities = vec![1, 2, 3, 4, 5];
-    let expected_next_chars = vec!["A", "B", "C", "", "S"];
+    let expected_next_chars = vec!["", "S", "A", "B", "C"];
 
     for (i, &current) in priorities.iter().enumerate() {
         let prio = Priority::new(current);
@@ -96,4 +85,30 @@ fn test_todo_status_string_roundtrip() {
         Some(TodoStatus::Completed)
     );
     assert_eq!(TodoStatus::from_status_str("unknown"), None);
+}
+
+#[test]
+fn test_priority_from_char_valid() {
+    assert_eq!(Priority::from_char("S").unwrap(), Priority::S);
+    assert_eq!(Priority::from_char("A").unwrap(), Priority::A);
+    assert_eq!(Priority::from_char("B").unwrap(), Priority::B);
+    assert_eq!(Priority::from_char("C").unwrap(), Priority::C);
+    assert_eq!(Priority::from_char("").unwrap(), Priority::NONE);
+    assert_eq!(Priority::from_char("s").unwrap(), Priority::S);
+    assert_eq!(Priority::from_char("a").unwrap(), Priority::A);
+}
+
+#[test]
+fn test_priority_from_char_invalid() {
+    let err = Priority::from_char("X").expect_err("X should be invalid priority");
+    assert!(err.to_string().contains("Invalid priority"));
+    let err2 = Priority::from_char("Z").expect_err("Z should be invalid priority");
+    assert!(err2.to_string().contains("Invalid priority"));
+}
+
+#[test]
+fn test_validate_title_rejects_too_long() {
+    let long_title = "a".repeat(101);
+    let err = validate_title(&long_title).expect_err("title over 100 chars should be invalid");
+    assert!(err.to_string().contains("exceeds 100 characters"));
 }

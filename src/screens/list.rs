@@ -1,8 +1,8 @@
 use chrono::Local;
 use ratatui::{
-    layout::Rect,
+    layout::{Alignment, Constraint, Rect},
     style::{Color, Style},
-    widgets::{Cell, Row, Table},
+    widgets::{Block, Borders, Cell, Paragraph, Row, Table},
 };
 
 use crate::app::App;
@@ -55,17 +55,35 @@ fn render_header(app: &App, frame: &mut ratatui::Frame, area: Rect) {
 
     let sort_label = app.sort_mode.label();
     let header_text = if let Some(err) = &app.error_message {
-        format!("{} remaining · {} | Error: {}", remaining, sort_label, err)
+        format!(
+            "Remaining: {}   Sort: {}   Error: {}",
+            remaining, sort_label, err
+        )
     } else {
-        format!("{} remaining · {}", remaining, sort_label)
+        format!("Remaining: {}   Sort: {}", remaining, sort_label)
     };
 
-    frame.render_widget(ratatui::widgets::Paragraph::new(header_text), area);
+    let header = Paragraph::new(header_text).block(
+        Block::default()
+            .title(" Todos ")
+            .title_alignment(Alignment::Left)
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::White)),
+    );
+
+    frame.render_widget(header, area);
 }
 
 fn render_todo_table(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
     if app.todos.is_empty() {
-        frame.render_widget(ratatui::widgets::Paragraph::new("No todos"), area);
+        let empty = Paragraph::new("No todos")
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::new().fg(Color::White)),
+            )
+            .alignment(Alignment::Center);
+        frame.render_widget(empty, area);
         return;
     }
 
@@ -119,14 +137,19 @@ fn render_todo_table(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
     let table = Table::new(
         rows,
         &[
-            ratatui::layout::Constraint::Length(2),
-            ratatui::layout::Constraint::Length(1),
-            ratatui::layout::Constraint::Min(10),
-            ratatui::layout::Constraint::Length(9),
+            Constraint::Length(2),
+            Constraint::Length(1),
+            Constraint::Min(10),
+            Constraint::Length(9),
         ],
     )
     .row_highlight_style(Style::new().reversed())
-    .highlight_symbol("");
+    .highlight_symbol("")
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(Color::White)),
+    );
 
     frame.render_stateful_widget(table, area, &mut app.list_state);
 }

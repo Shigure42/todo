@@ -43,11 +43,11 @@ impl Priority {
 
     pub fn next(self) -> Self {
         match self.0 {
-            1 => Priority(2),
-            2 => Priority(3),
-            3 => Priority(4),
-            4 => Priority(5),
-            5 => Priority(1),
+            1 => Priority(5),
+            2 => Priority(1),
+            3 => Priority(2),
+            4 => Priority(3),
+            5 => Priority(4),
             _ => Priority(5),
         }
     }

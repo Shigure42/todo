@@ -1,79 +1,138 @@
-# Todo TUI
+# todo
 
-A minimalist terminal todo manager built with Rust.
+A minimal terminal todo manager.
 
-## Features
+Designed for keyboard-driven workflows with a focus on simplicity and low overhead.
 
-- **Create** todos with `a`
-- **Toggle** completion with `space`
-- **Edit** notes with `e`, save with `Ctrl+s`
-- **Priority** cycling with `p` (S → A → B → C)
-- **Delete** with `d`, confirm with `y`
-- **Quit** with `q` or `Ctrl+c`
+---
+
+## Installation
+
+Install from crates.io:
+
+```bash
+cargo install tododo
+````
+
+Run:
+
+```bash
+todo
+```
+
+---
+
+## Demo
+
+![Todo TUI demo](docs/vhs/readme.gif)
+
+---
 
 ## Quick Start
 
 ```bash
-cargo build --release
-./target/release/todo
+todo
 ```
+
+Inside TUI:
+
+* `a` — create todo
+* `space` — toggle completion
+* `e` — edit note
+* `q` — quit
+
+---
+
+## Features
+
+* Create, update, and delete todos
+* Mark todos as done / undone
+* Priority levels
+* Inline note editing
+* Fully keyboard-driven interaction
+* SQLite-based persistence (no external dependencies)
+* CLI and TUI modes
+* JSON import / export support
+
+---
+
+## Usage
+
+### TUI Mode / CLI Mode
+
+```bash
+todo -l                    # list todos
+todo add "title"           # add todo
+todo add "title" -c note   # add with note
+todo add "title" -p S      # add with priority
+
+todo done 1                # mark as done
+todo delete 1              # delete
+todo comment 1 "note"      # update note
+
+todo json                  # export JSON
+cat file.json | todo -i    # import JSON
+```
+
+---
 
 ## Keybindings
 
-| Key | Action |
-|-----|--------|
-| `j` / `k` or `↑` / `↓` | Navigate list |
-| `Enter` | Open detail / go back from detail |
-| `space` | Toggle complete |
-| `e` | Edit note |
-| `p` | Cycle priority |
-| `a` | New todo |
-| `d` | Delete todo |
-| `y` | Confirm delete |
-| `n` | Cancel delete |
-| `Ctrl+s` | Save note |
-| `Esc` | Back / Cancel |
-| `q` | Quit |
-| `Ctrl+c` | Force quit |
+### Navigation
 
-## Data
+| Key       | Description    |
+| --------- | -------------- |
+| `j` / `k` | Move selection |
+| `↑` / `↓` | Move selection |
+| `Enter`   | Enter / back   |
 
-Todos are stored in `.todo/todo.db` (SQLite). Completed todos older than 30 days are hidden.
+### Actions
 
-## CLI Usage
+| Key     | Description       |
+| ------- | ----------------- |
+| `a`     | Create todo       |
+| `space` | Toggle completion |
+| `p`     | Cycle priority    |
+| `e`     | Edit note         |
+| `d`     | Delete todo       |
+| `y`     | Confirm delete    |
+| `n`     | Cancel delete     |
 
-```bash
-todo -l                    # List all todos
-todo add "title"           # Add a todo
-todo add "title" -c note   # Add with comment
-todo add "title" -p S      # Add with priority (S/A/B/C)
-todo done 1                # Mark todo #1 as done
-todo delete 1              # Delete todo #1
-todo comment 1 "note"      # Add comment to todo #1
-todo json                  # Export as JSON
-cat file.json | todo -i    # Import from JSON
-```
+### Editing
 
-## Project Structure
+| Key      | Description   |
+| -------- | ------------- |
+| `Ctrl+s` | Save          |
+| `Esc`    | Cancel / back |
 
-```
-src/
-├── main.rs          # Entry point, TUI/CLI mode dispatch
-├── cli.rs           # CLI command implementations
-├── actions.rs       # AppAction enum
-├── app.rs           # App state, Screen enum
-├── error.rs         # Error types
-├── db/              # Database connection & migrations
-├── domain/          # Domain models
-├── entity/          # SeaORM entity (todo_item)
-├── repository/      # Database queries
-├── screens/         # UI rendering (list, detail, editor, etc.)
-└── tui/             # TUI initialization and event handling
-```
+### Exit
 
-## Tech Stack
+| Key      | Description |
+| -------- | ----------- |
+| `q`      | Quit        |
+| `Ctrl+c` | Force quit  |
 
-- ratatui 0.30 (TUI)
-- crossterm 0.28 (terminal I/O)
-- sea-orm 1.1 + SQLite (persistence)
-- tokio (async runtime)
+In delete confirmation, `q` cancels the modal.
+
+---
+
+## Data Storage
+
+* Path: `.todo/todo.db`
+* Database: SQLite
+
+Completed todos older than 30 days are hidden by default.
+
+---
+
+## Limitations
+
+* Local-only (no sync)
+* No tagging or grouping
+* No configuration system
+
+---
+
+## License
+
+MIT

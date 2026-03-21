@@ -65,6 +65,7 @@ fn render_detail_header(frame: &mut ratatui::Frame, area: Rect, title: &str, sta
 
     let block = Block::default()
         .title(" Detail ")
+        .title_alignment(Alignment::Left)
         .borders(Borders::ALL)
         .border_style(Style::new().fg(Color::White));
 
@@ -126,24 +127,31 @@ fn render_detail_body(frame: &mut ratatui::Frame, area: Rect, app: &App, status:
                     Block::default()
                         .borders(Borders::ALL)
                         .border_style(Style::new().fg(Color::White))
+                        .title_alignment(Alignment::Left)
                         .title(" Info "),
                 )
                 .column_spacing(1);
 
-            frame.render_widget(table, area);
+            let body_chunks = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([
+                    Constraint::Length(7),
+                    Constraint::Length(1),
+                    Constraint::Fill(1),
+                ])
+                .split(area);
 
-            let note_area = Rect {
-                y: area.y + 5,
-                x: area.x + 1,
-                width: area.width.saturating_sub(2),
-                height: area.height.saturating_sub(6),
-            };
+            let info_area = body_chunks[0];
+            let note_area = body_chunks[2];
+
+            frame.render_widget(table, info_area);
 
             if !todo.note.is_empty() {
                 let note_paragraph = Paragraph::new(todo.note.as_str())
                     .block(
                         Block::default()
                             .title(" Note ")
+                            .title_alignment(Alignment::Left)
                             .borders(Borders::ALL)
                             .border_style(Style::new().fg(Color::White)),
                     )
@@ -154,6 +162,7 @@ fn render_detail_body(frame: &mut ratatui::Frame, area: Rect, app: &App, status:
                     .block(
                         Block::default()
                             .title(" Note ")
+                            .title_alignment(Alignment::Left)
                             .borders(Borders::ALL)
                             .border_style(Style::new().fg(Color::DarkGray))
                             .title_style(Style::new().fg(Color::DarkGray)),

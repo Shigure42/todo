@@ -30,7 +30,7 @@ pub async fn run(
                             f,
                             EditorMode::Edit,
                             &ta_cell.borrow(),
-                            "enter: newline | ctrl+s/esc: save",
+                            "enter: newline | ctrl+s: save | esc: cancel",
                         );
                     }
                 }
@@ -40,11 +40,22 @@ pub async fn run(
                             f,
                             EditorMode::Create,
                             &ta_cell.borrow(),
-                            "enter: newline | ctrl+s/esc: save",
+                            "enter: newline | ctrl+s: save | esc: cancel",
                         );
                     }
                 }
-                Screen::DeleteConfirm => screens::delete_confirm::render_delete_confirm(f),
+                Screen::DeleteConfirm => {
+                    match app.previous_screen.as_ref() {
+                        Some(Screen::Detail) => screens::detail::render_detail(app, f),
+                        _ => screens::list::render_list(app, f),
+                    }
+                    let selected_title = app
+                        .selected_id
+                        .as_ref()
+                        .and_then(|id| app.todos.iter().find(|t| t.id == *id))
+                        .map(|t| t.title.as_str());
+                    screens::delete_confirm::render_delete_confirm(f, selected_title);
+                }
             })
             .map_err(|e| AppError::Init(format!("draw failed: {}", e)))?;
 

@@ -76,7 +76,13 @@ pub fn translate_key(app: &mut App, key: &KeyEvent) -> Option<AppAction> {
             Screen::CreateTodo => Some(AppAction::CloseCreateTodo),
             Screen::DeleteConfirm => Some(AppAction::CloseDeleteConfirm),
         },
-        KeyCode::Char('q') => Some(AppAction::Quit),
+        KeyCode::Char('q') => {
+            if app.screen == Screen::DeleteConfirm {
+                Some(AppAction::CloseDeleteConfirm)
+            } else {
+                Some(AppAction::Quit)
+            }
+        }
         KeyCode::Up | KeyCode::Char('k') => {
             if app.screen == Screen::List {
                 app.select_previous();
@@ -137,11 +143,10 @@ pub fn translate_key(app: &mut App, key: &KeyEvent) -> Option<AppAction> {
         }
         KeyCode::Char('a') => {
             if app.screen == Screen::List {
-                return Some(AppAction::CreateTodoStart);
-            } else if app.screen == Screen::DeleteConfirm {
-                return Some(AppAction::CloseDeleteConfirm);
+                Some(AppAction::CreateTodoStart)
+            } else {
+                None
             }
-            None
         }
         KeyCode::Char('d') => {
             if (app.screen == Screen::List || app.screen == Screen::Detail)

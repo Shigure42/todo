@@ -35,14 +35,13 @@ pub fn render_editor(
         EditorMode::Edit => "Edit Note",
     };
 
-    let header_text = Paragraph::new(title)
-        .block(
-            Block::default()
-                .title(format!(" {} ", title))
-                .borders(Borders::ALL)
-                .border_style(Style::new().fg(ratatui::style::Color::White)),
-        )
-        .alignment(Alignment::Center);
+    let header_text = Paragraph::new(title).block(
+        Block::default()
+            .title(format!(" {} ", title))
+            .title_alignment(Alignment::Left)
+            .borders(Borders::ALL)
+            .border_style(Style::new().fg(ratatui::style::Color::White)),
+    );
     frame.render_widget(header_text, header);
 
     let editor_block = Block::default()
