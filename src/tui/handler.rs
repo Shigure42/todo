@@ -15,6 +15,18 @@ pub async fn execute(
         AppAction::Quit => {
             app.should_quit = true;
         }
+        AppAction::SelectTodo(index) => {
+            if index < app.todos.len() {
+                app.list_state.select(Some(index));
+                app.selected_id = app.todos.get(index).map(|t| t.id.clone());
+            }
+        }
+        AppAction::SelectPrevious => {
+            app.select_previous();
+        }
+        AppAction::SelectNext => {
+            app.select_next();
+        }
         AppAction::OpenDetail(id) => {
             // Set selected_id BEFORE transitioning to Detail to avoid rendering with stale data
             app.selected_id = Some(id.clone());
@@ -54,6 +66,10 @@ pub async fn execute(
             }
         }
         AppAction::ToggleTodo(id) => {
+            app.selected_id = Some(id.clone());
+            if let Some(idx) = app.todos.iter().position(|t| t.id == id) {
+                app.list_state.select(Some(idx));
+            }
             if let Err(e) = service.toggle(&id).await {
                 app.error_message = Some(e.to_string());
             } else {
@@ -85,10 +101,14 @@ pub async fn execute(
             }
         }
         AppAction::SetPriority(id, priority) => {
+            app.selected_id = Some(id.clone());
+            if let Some(idx) = app.todos.iter().position(|t| t.id == id) {
+                app.list_state.select(Some(idx));
+            }
             if let Err(e) = service.set_priority(&id, &priority).await {
                 app.error_message = Some(e.to_string());
             } else {
-                let prev_id = app.selected_id.clone();
+                let prev_id = Some(id);
                 reload_todos(app, service).await;
                 if let Some(ref prev) = prev_id {
                     if let Some(idx) = app.todos.iter().position(|t| t.id == *prev) {

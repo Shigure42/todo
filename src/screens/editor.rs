@@ -51,5 +51,8 @@ pub fn render_editor(
     styled_textarea.set_block(editor_block);
     frame.render_widget(&styled_textarea, body);
 
-    frame.render_widget(Paragraph::new(footer_text), footer);
+    frame.render_widget(
+        Paragraph::new(footer_text).alignment(Alignment::Left),
+        footer,
+    );
 }

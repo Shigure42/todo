@@ -5,22 +5,18 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph, Table},
 };
 
+use crate::actions::AppAction;
 use crate::app::App;
 use crate::domain::TodoStatus;
 use crate::screens::layout::format_time;
 
+const FOOTER_TOGGLE: &str = "[Space] Toggle";
+const FOOTER_EDIT: &str = "[E] Edit";
+const FOOTER_BACK: &str = "[Enter/Esc] Back";
+const FOOTER_GAP: u16 = 3;
+
 pub fn render_detail(app: &App, frame: &mut ratatui::Frame) {
-    let [header, body, footer] = {
-        let chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(3),
-                Constraint::Fill(1),
-                Constraint::Length(1),
-            ])
-            .split(frame.area());
-        [chunks[0], chunks[1], chunks[2]]
-    };
+    let [header, body, footer] = detail_regions(frame.area());
 
     if let Some(selected_id) = &app.selected_id {
         if let Some(todo) = app.todos.iter().find(|t| &t.id == selected_id) {
@@ -35,9 +31,63 @@ pub fn render_detail(app: &App, frame: &mut ratatui::Frame) {
     }
 
     frame.render_widget(
-        Paragraph::new("space: toggle | e: edit | enter: back | q/ctrl+c quit"),
+        Paragraph::new(format!(
+            "{} | {} | {}",
+            FOOTER_TOGGLE, FOOTER_EDIT, FOOTER_BACK
+        ))
+        .alignment(Alignment::Left),
         footer,
     );
+}
+
+pub fn footer_click_action(
+    area: Rect,
+    row: u16,
+    col: u16,
+    selected_id: Option<&str>,
+) -> Option<AppAction> {
+    let [_, _, footer] = detail_regions(area);
+    if footer.height == 0 || row != footer.y {
+        return None;
+    }
+
+    let toggle_w = FOOTER_TOGGLE.chars().count() as u16;
+    let edit_w = FOOTER_EDIT.chars().count() as u16;
+    let back_w = FOOTER_BACK.chars().count() as u16;
+    let total = toggle_w + FOOTER_GAP + edit_w + FOOTER_GAP + back_w;
+    if footer.width < total {
+        return None;
+    }
+
+    let start = footer.x;
+    let toggle_start = start;
+    let toggle_end = toggle_start + toggle_w;
+    let edit_start = toggle_end + FOOTER_GAP;
+    let edit_end = edit_start + edit_w;
+    let back_start = edit_end + FOOTER_GAP;
+    let back_end = back_start + back_w;
+
+    if col >= toggle_start && col < toggle_end {
+        selected_id.map(|id| AppAction::ToggleTodo(id.to_string()))
+    } else if col >= edit_start && col < edit_end {
+        selected_id.map(|id| AppAction::EditTodo(id.to_string()))
+    } else if col >= back_start && col < back_end {
+        Some(AppAction::CloseDetail)
+    } else {
+        None
+    }
+}
+
+fn detail_regions(area: Rect) -> [Rect; 3] {
+    let chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([
+            Constraint::Length(3),
+            Constraint::Fill(1),
+            Constraint::Length(1),
+        ])
+        .split(area);
+    [chunks[0], chunks[1], chunks[2]]
 }
 
 fn render_detail_header(frame: &mut ratatui::Frame, area: Rect, title: &str, status: TodoStatus) {

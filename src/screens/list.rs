@@ -1,13 +1,18 @@
 use chrono::Local;
 use ratatui::{
-    layout::{Alignment, Constraint, Rect},
+    layout::{Alignment, Constraint, Margin, Rect},
     style::{Color, Style},
     widgets::{Block, Borders, Cell, Paragraph, Row, Table},
 };
 
+use crate::actions::AppAction;
 use crate::app::App;
 use crate::domain::TodoStatus;
 use crate::screens::layout::vstack;
+
+const STATUS_COL_WIDTH: u16 = 2;
+const PRIORITY_COL_WIDTH: u16 = 1;
+const TIME_COL_WIDTH: u16 = 16;
 
 fn format_item_time(
     todo: &crate::domain::todo::Todo,
@@ -18,13 +23,13 @@ fn format_item_time(
     if !use_created_at && matches!(todo.status, TodoStatus::Completed) {
         if let Some(completed_at) = &todo.completed_at {
             let local = completed_at.with_timezone(&Local);
-            local.format("%H:%M:%S").to_string()
+            local.format("%Y-%m-%d %H:%M").to_string()
         } else {
             String::new()
         }
     } else {
         let local = todo.created_at.with_timezone(&Local);
-        local.format("%H:%M:%S").to_string()
+        local.format("%Y-%m-%d %H:%M").to_string()
     }
 }
 
@@ -137,10 +142,10 @@ fn render_todo_table(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
     let table = Table::new(
         rows,
         &[
-            Constraint::Length(2),
-            Constraint::Length(1),
+            Constraint::Length(STATUS_COL_WIDTH),
+            Constraint::Length(PRIORITY_COL_WIDTH),
             Constraint::Min(10),
-            Constraint::Length(9),
+            Constraint::Length(TIME_COL_WIDTH),
         ],
     )
     .row_highlight_style(Style::new().reversed())
@@ -157,8 +162,63 @@ fn render_todo_table(app: &mut App, frame: &mut ratatui::Frame, area: Rect) {
 fn render_footer(_app: &App, frame: &mut ratatui::Frame, area: Rect) {
     frame.render_widget(
         ratatui::widgets::Paragraph::new(
-            "j/k↑↓ select | space toggle | e edit | p priority | s sort | a new | d del | q/ctrl+c quit",
-        ),
+            "[Mouse] Click/Scroll | [J/K] Select | [Enter] Open | [Space] Toggle | [E] Edit | [P] Priority | [S] Sort | [A] New | [D] Delete | [Q/Ctrl+C] Quit",
+        )
+        .alignment(Alignment::Left),
         area,
     );
+}
+
+pub fn mouse_action(app: &App, area: Rect, row: u16, col: u16) -> Option<AppAction> {
+    let [_, table_area, _] = vstack(area);
+    click_action(app, table_area, row, col)
+}
+
+fn click_action(app: &App, table_area: Rect, row: u16, col: u16) -> Option<AppAction> {
+    if app.todos.is_empty() || table_area.width < 3 || table_area.height < 3 {
+        return None;
+    }
+
+    let inner = table_area.inner(Margin {
+        vertical: 1,
+        horizontal: 1,
+    });
+
+    if row < inner.y
+        || row >= inner.y.saturating_add(inner.height)
+        || col < inner.x
+        || col >= inner.x.saturating_add(inner.width)
+    {
+        return None;
+    }
+
+    let visible_row = (row - inner.y) as usize;
+    let item_index = app.list_state.offset().saturating_add(visible_row);
+    if item_index >= app.todos.len() {
+        return None;
+    }
+
+    let was_selected = app.list_state.selected() == Some(item_index);
+    let todo_id = app.todos[item_index].id.clone();
+
+    let rel_col = col - inner.x;
+    if rel_col < STATUS_COL_WIDTH {
+        return Some(AppAction::ToggleTodo(todo_id));
+    }
+
+    if rel_col < STATUS_COL_WIDTH + PRIORITY_COL_WIDTH {
+        let next_priority = app.todos[item_index].priority.next();
+        return Some(AppAction::SetPriority(
+            todo_id,
+            next_priority.to_char().to_string(),
+        ));
+    }
+
+    let title_start = STATUS_COL_WIDTH + PRIORITY_COL_WIDTH;
+    let title_end = inner.width.saturating_sub(TIME_COL_WIDTH);
+    if rel_col >= title_start && rel_col < title_end && was_selected {
+        return Some(AppAction::OpenDetail(todo_id));
+    }
+
+    Some(AppAction::SelectTodo(item_index))
 }

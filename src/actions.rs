@@ -1,5 +1,8 @@
 pub enum AppAction {
     Quit,
+    SelectTodo(usize),
+    SelectPrevious,
+    SelectNext,
     CreateTodo(String, String),
     CreateTodoStart,
     ToggleTodo(String),
