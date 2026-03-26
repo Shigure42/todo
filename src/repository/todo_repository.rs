@@ -9,6 +9,7 @@ use crate::domain::priority::Priority;
 use crate::domain::TodoStatus;
 use crate::entity::todo_item::{self, Entity as TodoItem, Model};
 use crate::error::AppError;
+use chrono::DateTime;
 
 fn local_now() -> chrono::DateTime<FixedOffset> {
     Local::now().fixed_offset()
@@ -122,6 +123,20 @@ impl TodoRepository {
         active.updated_at = sea_orm::Set(now);
 
         active.update(&self.db).await.map_err(AppError::Db)
+    }
+
+    pub async fn find_completed_since(
+        &self,
+        since: DateTime<FixedOffset>,
+    ) -> Result<Vec<Model>, AppError> {
+        TodoItem::find()
+            .filter(Expr::col(todo_item::Column::DeletedAt).is_null())
+            .filter(Expr::col(todo_item::Column::CompletedAt).is_not_null())
+            .filter(Expr::col(todo_item::Column::CompletedAt).gte(since))
+            .order_by_desc(todo_item::Column::CompletedAt)
+            .all(&self.db)
+            .await
+            .map_err(AppError::Db)
     }
 
     pub async fn soft_delete(&self, id: &str) -> Result<(), AppError> {

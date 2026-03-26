@@ -60,6 +60,16 @@ impl TodoService {
     pub async fn delete(&self, id: &str) -> Result<(), AppError> {
         self.repo.soft_delete(id).await
     }
+
+    pub async fn list_completed_since(
+        &self,
+        since: chrono::DateTime<chrono::FixedOffset>,
+    ) -> Result<Vec<Todo>, AppError> {
+        self.repo
+            .find_completed_since(since)
+            .await
+            .map(|todos| todos.into_iter().map(Into::into).collect())
+    }
     
     fn filter_recent(&self, todos: Vec<Todo>) -> Vec<Todo> {
         let cutoff = chrono::Utc::now() - chrono::Duration::days(self.recent_days);

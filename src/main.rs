@@ -9,13 +9,13 @@ mod repository;
 mod screens;
 mod tui;
 
-use std::path::PathBuf;
 use clap::Parser;
 use db::{connect, run_migrations};
 use domain::TodoService;
-use tui::handler;
-use repository::TodoRepository;
 use error::AppError;
+use repository::TodoRepository;
+use std::path::PathBuf;
+use tui::handler;
 
 #[derive(serde::Deserialize)]
 struct AppConfig {
@@ -41,7 +41,9 @@ impl From<ConfigSortMode> for domain::SortMode {
 
 fn get_db_path() -> PathBuf {
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("todo"));
-    let exe_dir = exe_path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let exe_dir = exe_path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."));
     exe_dir.join(".todo").join("todo.db")
 }
 
@@ -104,14 +106,23 @@ async fn run_cli_command(cmd: cli::Commands) -> Result<(), AppError> {
 
     match cmd {
         cli::Commands::List => cli::run_list(&service).await?,
-        cli::Commands::Add { title, comment, priority } => {
-            cli::run_add(&service, &title, comment.as_deref(), priority.as_deref()).await?
-        }
+        cli::Commands::Add {
+            title,
+            comment,
+            priority,
+        } => cli::run_add(&service, &title, comment.as_deref(), priority.as_deref()).await?,
         cli::Commands::Done { index } => cli::run_done(&service, index).await?,
         cli::Commands::Json => cli::run_json_export(&service).await?,
         cli::Commands::Delete { index } => cli::run_delete(&service, index).await?,
         cli::Commands::Import => cli::run_json_import(&service).await?,
         cli::Commands::Comment { index, text } => cli::run_comment(&service, index, &text).await?,
+        cli::Commands::Export { week } => {
+            if week {
+                cli::run_export_week(&service).await?
+            } else {
+                cli::run_json_export(&service).await?
+            }
+        }
     }
     Ok(())
 }
@@ -154,7 +165,11 @@ fn load_config(exe_dir: &std::path::Path) -> domain::SortMode {
     let content = match std::fs::read_to_string(&config_path) {
         Ok(content) => content,
         Err(err) => {
-            eprintln!("Warning: failed to read config {}: {}", config_path.display(), err);
+            eprintln!(
+                "Warning: failed to read config {}: {}",
+                config_path.display(),
+                err
+            );
             return domain::SortMode::Priority;
         }
     };

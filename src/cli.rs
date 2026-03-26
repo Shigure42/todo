@@ -1,3 +1,4 @@
+use chrono::Datelike;
 use clap::{Parser, Subcommand};
 
 use crate::domain::todo::Todo;
@@ -71,6 +72,12 @@ pub enum Commands {
         #[arg(help = "Comment text to append")]
         text: String,
     },
+
+    #[command(about = "Export completed todos as JSON")]
+    Export {
+        #[arg(long, help = "Export todos completed this week (Monday to now)")]
+        week: bool,
+    },
 }
 
 pub async fn run_list(service: &TodoService) -> Result<(), AppError> {
@@ -86,7 +93,14 @@ pub async fn run_list(service: &TodoService) -> Result<(), AppError> {
         let priority_display = if priority.is_empty() { " " } else { priority };
         let title = &todo.title;
         let created = todo.created_at.format("%Y-%m-%d %H:%M:%S");
-        println!("{} [{}] {:>1} {} ({})", i + 1, status, priority_display, title, created);
+        println!(
+            "{} [{}] {:>1} {} ({})",
+            i + 1,
+            status,
+            priority_display,
+            title,
+            created
+        );
     }
     Ok(())
 }
@@ -106,7 +120,11 @@ pub async fn run_add(
         let todos = service.list_active_sorted(SortMode::Priority).await?;
         if let Some(todo) = todos.iter().find(|t| t.title == title.trim()) {
             let note_to_use = if note.is_empty() { &todo.note } else { note };
-            let prio_to_use = if priority_char_str.is_empty() { "" } else { priority_char_str };
+            let prio_to_use = if priority_char_str.is_empty() {
+                ""
+            } else {
+                priority_char_str
+            };
             service.update(&todo.id, &todo.title, note_to_use).await?;
             if !prio_to_use.is_empty() {
                 service.set_priority(&todo.id, prio_to_use).await?;
@@ -161,6 +179,23 @@ pub async fn run_comment(service: &TodoService, index: usize, text: &str) -> Res
     Ok(())
 }
 
+pub async fn run_export_week(service: &TodoService) -> Result<(), AppError> {
+    let now = chrono::Local::now();
+    let offset = *now.offset();
+    let iso = now.date_naive().iso_week();
+    let monday = chrono::NaiveDate::from_isoywd_opt(iso.year(), iso.week(), chrono::Weekday::Mon)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+        .and_utc()
+        .with_timezone(&offset);
+    let todos = service.list_completed_since(monday).await?;
+    let json =
+        serde_json::to_string_pretty(&todos).map_err(|e| AppError::Validation(e.to_string()))?;
+    println!("{}", json);
+    Ok(())
+}
+
 pub async fn run_json_export(service: &TodoService) -> Result<(), AppError> {
     let todos = service.list_active_sorted(SortMode::Priority).await?;
     let json =
@@ -183,7 +218,9 @@ pub async fn run_json_import(service: &TodoService) -> Result<(), AppError> {
         let todos = service.list_active_sorted(SortMode::Priority).await?;
         if let Some(created) = todos.iter().find(|t| t.title == todo.title) {
             if !todo.note.is_empty() {
-                service.update(&created.id, &created.title, &todo.note).await?;
+                service
+                    .update(&created.id, &created.title, &todo.note)
+                    .await?;
             }
             if todo.priority != 5 {
                 let prio_char = match todo.priority {
