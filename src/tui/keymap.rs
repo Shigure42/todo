@@ -77,10 +77,10 @@ pub fn translate_key(app: &mut App, key: &KeyEvent) -> Option<AppAction> {
             Screen::DeleteConfirm => Some(AppAction::CloseDeleteConfirm),
         },
         KeyCode::Char('q') => {
-            if app.screen == Screen::DeleteConfirm {
-                Some(AppAction::CloseDeleteConfirm)
-            } else {
+            if app.screen == Screen::List {
                 Some(AppAction::Quit)
+            } else {
+                None
             }
         }
         KeyCode::Up | KeyCode::Char('k') => {

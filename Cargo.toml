@@ -1,6 +1,6 @@
 [package]
 name = "tododo"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 description = "A minimal terminal todo manager built with Rust and Ratatui"
 license = "MIT"
@@ -10,7 +10,7 @@ categories = ["command-line-utilities"]
 
 [dependencies]
 ratatui = "0.30"
-crossterm = "0.28"
+crossterm = "0.29"
 sea-orm = { version = "1.1", features = ["sqlx-sqlite", "runtime-tokio-native-tls"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 ratatui-textarea = "0.8"
